@@ -38,9 +38,10 @@
       "region": "大阪府",
       "url": "https://www.adecco.com/ja-jp/job/PO_JobListA?prefecture_city=%E5%A4%A7%E9%98%AA%E5%BA%9C&occupation=%E3%82%AA%E3%83%95%E3%82%A3%E3%82%B9%E3%83%AF%E3%83%BC%E3%82%AF%E3%83%BB%E4%BA%8B%E5%8B%99%E7%B3%BB",
       "count": 958,
-      "avg_wage": 1300,
+      "avg_wage": 1512,
       "remote_ratio": 15.0,
-      "error": null
+      "error": null,
+      "note": "時給が異常値のため前後日から補間"
     },
     {
       "company_id": "manpower",

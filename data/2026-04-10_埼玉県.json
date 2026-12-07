@@ -16,11 +16,12 @@
       "company_id": "recruit_staffing",
       "company_name": "リクルートスタッフィング",
       "count": 149,
-      "avg_wage": 1400,
+      "avg_wage": 1642,
       "region": "埼玉県",
       "url": "",
       "remote_ratio": null,
-      "error": null
+      "error": null,
+      "note": "時給が異常値のため前後日から補間"
     },
     {
       "company_id": "staff_service",

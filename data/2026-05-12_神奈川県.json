@@ -39,9 +39,10 @@
       "region": "神奈川県",
       "url": "https://www.adecco.com/ja-jp/job/PO_JobListA?prefecture_city=%E7%A5%9E%E5%A5%88%E5%B7%9D%E7%9C%8C&occupation=%E3%82%AA%E3%83%95%E3%82%A3%E3%82%B9%E3%83%AF%E3%83%BC%E3%82%AF%E3%83%BB%E4%BA%8B%E5%8B%99%E7%B3%BB",
       "count": 518,
-      "avg_wage": 1800,
+      "avg_wage": 1612,
       "remote_ratio": 15.0,
-      "error": null
+      "error": null,
+      "note": "時給が異常値のため前後日から補間"
     },
     {
       "company_id": "manpower",

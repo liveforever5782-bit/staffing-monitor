@@ -142,11 +142,16 @@ def build_html(regions=None):
   .c-manpower    {{ border-top-color: #7030a0; }}
 
   /* ── グラフ ── */
-  .charts-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 24px 0; }}
-  .chart-card {{ background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); }}
+  /* 2グラフは常に等幅。minmax(0,*) が無いとグリッドの既定 min-width:auto で
+     canvas の実寸までトラックが広がり、右のグラフが見切れる */
+  .charts-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 8px 24px 0; }}
+  .chart-card {{ background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); min-width: 0; overflow: hidden; }}
   .chart-card h3 {{ font-size: 0.85rem; font-weight: 700; color: #333; margin-bottom: 2px; }}
   .chart-card .sub {{ font-size: 0.7rem; color: #aaa; margin-bottom: 12px; }}
-  .chart-wrap {{ position: relative; height: 220px; }}
+  .chart-wrap {{ position: relative; height: 220px; width: 100%; min-width: 0; }}
+  /* Retina では canvas の属性幅が表示幅の2倍になる。Chart.js が付ける
+     inline style が失われても実寸で描画されないよう上限を固定する */
+  .chart-wrap canvas {{ max-width: 100% !important; }}
 
   /* ── テーブル ── */
   .table-section {{ margin: 12px 24px 28px; background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.07); overflow: hidden; }}
@@ -173,7 +178,7 @@ def build_html(regions=None):
     .region-bar {{ padding: 10px 16px; }}
     .kpi-row {{ grid-template-columns: repeat(2, 1fr); padding: 0 16px 4px; gap: 8px; }}
     .kpi-card .count {{ font-size: 1.35rem; }}
-    .charts-grid {{ grid-template-columns: 1fr; padding: 8px 16px 0; gap: 10px; }}
+    .charts-grid {{ grid-template-columns: minmax(0, 1fr); padding: 8px 16px 0; gap: 10px; }}
     .chart-wrap {{ height: 200px; }}
     .table-section {{ margin: 10px 16px 24px; }}
     table {{ font-size: 0.75rem; }}
