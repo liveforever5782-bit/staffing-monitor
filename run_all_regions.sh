@@ -24,6 +24,28 @@ if [ -f "$LOCK_FILE" ]; then
 fi
 # ────────────────────────────────────────────────────────────
 
+# ── リモートの変更を取り込む ────────────────────────────────
+# ここで取り込まないと、他所から push された時点でローカルが後ろに
+# 取り残され、以降の git push が non-fast-forward で失敗し続ける。
+# monitor.py がエリアごとに push するため、スクレイピング開始より前に
+# 同期しておく必要がある。monitoring_report.html は data/ から再生成
+# できる生成物なので、衝突時はローカル優先で解決し、後段の再生成で
+# 最新状態に揃える。
+echo "----- リモート同期開始: $(date '+%H:%M:%S') -----" >> "$LOG"
+cd "$REPO" || exit 1
+if git fetch origin main >> "$LOG" 2>&1; then
+    if git merge --no-edit -X ours origin/main >> "$LOG" 2>&1; then
+        echo "✅ リモートの変更を取り込みました" >> "$LOG"
+    else
+        echo "⚠️  マージ失敗 → 中止してローカルのまま続行（手動対応が必要）" >> "$LOG"
+        git merge --abort >> "$LOG" 2>&1
+    fi
+else
+    echo "⚠️  git fetch失敗（ネットワークエラー）→ ローカルのまま続行" >> "$LOG"
+fi
+echo "----- リモート同期完了: $(date '+%H:%M:%S') -----" >> "$LOG"
+# ────────────────────────────────────────────────────────────
+
 REGIONS=(
     "北海道"
     "宮城県"
@@ -45,26 +67,6 @@ for REGION in "${REGIONS[@]}"; do
 done
 
 echo "===== 全エリア完了: $(date '+%Y-%m-%d %H:%M:%S') =====" >> "$LOG"
-
-# ── リモートの変更を取り込む ────────────────────────────────
-# ここで取り込まないと、他所から push された時点でローカルが後ろに
-# 取り残され、以降の git push が non-fast-forward で失敗し続ける。
-# monitoring_report.html は data/ から再生成できる生成物なので、
-# 衝突時はローカル優先で解決し、直後の再生成で最新状態に揃える。
-echo "----- リモート同期開始: $(date '+%H:%M:%S') -----" >> "$LOG"
-cd "$REPO" || exit 1
-if git fetch origin main >> "$LOG" 2>&1; then
-    if git merge --no-edit -X ours origin/main >> "$LOG" 2>&1; then
-        echo "✅ リモートの変更を取り込みました" >> "$LOG"
-    else
-        echo "❌ マージ失敗 → 中断（手動対応が必要）" >> "$LOG"
-        git merge --abort >> "$LOG" 2>&1
-    fi
-else
-    echo "⚠️  git fetch失敗（ネットワークエラー）→ ローカルのまま続行" >> "$LOG"
-fi
-echo "----- リモート同期完了: $(date '+%H:%M:%S') -----" >> "$LOG"
-# ────────────────────────────────────────────────────────────
 
 # HTMLレポートを再生成（最新データを反映・全10エリア）
 echo "----- HTMLレポート生成開始: $(date '+%H:%M:%S') -----" >> "$LOG"
