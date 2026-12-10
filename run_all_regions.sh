@@ -46,6 +46,26 @@ done
 
 echo "===== 全エリア完了: $(date '+%Y-%m-%d %H:%M:%S') =====" >> "$LOG"
 
+# ── リモートの変更を取り込む ────────────────────────────────
+# ここで取り込まないと、他所から push された時点でローカルが後ろに
+# 取り残され、以降の git push が non-fast-forward で失敗し続ける。
+# monitoring_report.html は data/ から再生成できる生成物なので、
+# 衝突時はローカル優先で解決し、直後の再生成で最新状態に揃える。
+echo "----- リモート同期開始: $(date '+%H:%M:%S') -----" >> "$LOG"
+cd "$REPO" || exit 1
+if git fetch origin main >> "$LOG" 2>&1; then
+    if git merge --no-edit -X ours origin/main >> "$LOG" 2>&1; then
+        echo "✅ リモートの変更を取り込みました" >> "$LOG"
+    else
+        echo "❌ マージ失敗 → 中断（手動対応が必要）" >> "$LOG"
+        git merge --abort >> "$LOG" 2>&1
+    fi
+else
+    echo "⚠️  git fetch失敗（ネットワークエラー）→ ローカルのまま続行" >> "$LOG"
+fi
+echo "----- リモート同期完了: $(date '+%H:%M:%S') -----" >> "$LOG"
+# ────────────────────────────────────────────────────────────
+
 # HTMLレポートを再生成（最新データを反映・全10エリア）
 echo "----- HTMLレポート生成開始: $(date '+%H:%M:%S') -----" >> "$LOG"
 "$PYTHON" /Users/mitsuhashitomohiro/staffing_monitor/build_html.py 北海道 宮城県 東京都 埼玉県 千葉県 神奈川県 愛知県 大阪府 広島県 福岡県 >> "$LOG" 2>&1
@@ -61,7 +81,9 @@ fi
 echo "----- GitHub最終プッシュ開始: $(date '+%H:%M:%S') -----" >> "$LOG"
 cd "$REPO" || exit 1
 DATE_STR=$(date '+%Y-%m-%d')
-git add monitoring_report.html >> "$LOG" 2>&1
+# data/ も含める。生成物(HTML)だけを追跡していると、HTMLの方が
+# data/ より新しい状態になり、他環境で再生成すると日数が巻き戻る
+git add -A data/ monitoring_report.html >> "$LOG" 2>&1
 # 差分がある場合のみコミット（--allow-empty は使わない）
 if ! git diff --cached --quiet; then
     if git commit -m "final 10-area update ${DATE_STR}" >> "$LOG" 2>&1; then
