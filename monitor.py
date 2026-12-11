@@ -252,7 +252,7 @@ async def scrape_tempstaff(page, region: str) -> dict:
     result = base_result("tempstaff", "テンプスタッフ", region)
     try:
         await page.goto("https://www.tempstaff.co.jp/jbch/top",
-                        timeout=30000, wait_until="domcontentloaded")
+                        timeout=60000, wait_until="domcontentloaded")
         await asyncio.sleep(3)
 
         area_target = _get_tempstaff_area(region)  # 例: "関東"
@@ -370,7 +370,7 @@ async def scrape_tempstaff(page, region: str) -> dict:
                 else:
                     jimu_combined_url = pref_href.rstrip("/") + "/sd-51/sk-01"
                 print(f"    テンプスタッフ エリア×事務URL構築: {jimu_combined_url}")
-                await page.goto(jimu_combined_url, timeout=30000, wait_until="domcontentloaded")
+                await page.goto(jimu_combined_url, timeout=60000, wait_until="domcontentloaded")
                 await asyncio.sleep(4)
                 jimu_clicked = True
                 print(f"    テンプスタッフ {target_pref}×事務URL: {page.url[:80]}")
@@ -389,7 +389,7 @@ async def scrape_tempstaff(page, region: str) -> dict:
                     })()
                 """)
                 if jimu_filter.startswith('found:'):
-                    await page.goto(jimu_filter[6:], timeout=30000, wait_until="domcontentloaded")
+                    await page.goto(jimu_filter[6:], timeout=60000, wait_until="domcontentloaded")
                     await asyncio.sleep(4)
                 jimu_clicked = True
                 on_result_page = "jobList" in page.url or "search/result" in page.url
@@ -400,7 +400,7 @@ async def scrape_tempstaff(page, region: str) -> dict:
             # トップページから再試行
             if "top" not in page.url and "jbch" not in page.url:
                 await page.goto("https://www.tempstaff.co.jp/jbch/top",
-                                timeout=30000, wait_until="domcontentloaded")
+                                timeout=60000, wait_until="domcontentloaded")
                 await asyncio.sleep(2)
             await page.wait_for_selector("a.modal_job-type", timeout=10000)
             await page.click("a.modal_job-type", timeout=10000)
@@ -578,7 +578,7 @@ async def scrape_recruit(page, region: str) -> dict:
             url = (f"https://www.r-staffing.co.jp/sol/op21/sd02/"
                    f"?kinmuArea={kinmu_code}&solDutyCd=A00&sort=1&pageNo=1&hyouziSuu=20&")
             result["url"] = url
-            await page.goto(url, timeout=30000, wait_until="domcontentloaded")
+            await page.goto(url, timeout=60000, wait_until="domcontentloaded")
             await asyncio.sleep(4)
             print(f"    リクルート 直接URL ({kinmu_code}): {page.url[:80]}")
 
@@ -596,7 +596,7 @@ async def scrape_recruit(page, region: str) -> dict:
                       "https://www.r-staffing.co.jp/sol/op21/sd01/?job=1"
 
             result["url"] = url
-            await page.goto(url, timeout=30000, wait_until="domcontentloaded")
+            await page.goto(url, timeout=60000, wait_until="domcontentloaded")
             await asyncio.sleep(2)
 
             # 「検索する」ボタンをクリック
@@ -686,7 +686,7 @@ async def scrape_staffservice(page, region: str) -> dict:
     try:
         url = get_staffservice_url(region)
         result["url"] = url
-        await page.goto(url, timeout=30000, wait_until="domcontentloaded")
+        await page.goto(url, timeout=60000, wait_until="domcontentloaded")
         await asyncio.sleep(3)
 
         # スタッフサービス独自の件数セレクターを試す
@@ -772,7 +772,7 @@ async def scrape_adecco(page, region: str) -> dict:
                f"?prefecture_city={pref_encoded}&occupation={occupation}")
         result["url"] = url
 
-        await page.goto(url, timeout=30000, wait_until="domcontentloaded")
+        await page.goto(url, timeout=60000, wait_until="domcontentloaded")
         await asyncio.sleep(4)
         # URLは長いので prefecture_city と occupation のみ表示
         import urllib.parse as _up
@@ -860,7 +860,7 @@ async def scrape_manpower(page, region: str) -> dict:
         result["url"] = url
         print(f"    マンパワー URL: {url}")
 
-        await page.goto(url, timeout=30000, wait_until="domcontentloaded")
+        await page.goto(url, timeout=60000, wait_until="domcontentloaded")
         await asyncio.sleep(4)
         print(f"    マンパワー 結果URL: {page.url[:100]}")
 
@@ -963,7 +963,7 @@ async def scrape_pasona(page, region: str) -> dict:
         result["url"] = url
         print(f"    パソナ URL: {url}")
 
-        await page.goto(url, timeout=30000, wait_until="domcontentloaded")
+        await page.goto(url, timeout=60000, wait_until="domcontentloaded")
         await asyncio.sleep(4)
         print(f"    パソナ 結果URL: {page.url[:100]}")
 
@@ -1093,30 +1093,36 @@ async def run_monitor(region: str):
 
         for name, fn in scrapers:
             print(f"  [{name}] 収集中...")
-            page = await context.new_page()
-            try:
-                r = await fn(page, region)
-                results.append(r)
-                icon = "✅" if r["count"] or r["avg_wage"] else "⚠️"
-                print(f"    {icon} 件数:{r['count']}  時給:{r['avg_wage']}")
-                if r["error"]:
-                    print(f"       エラー詳細: {r['error'][:100]}")
-            finally:
-                await page.close()
+            # 件数が取れなかった場合のみ1回やり直す。失敗の内訳では
+            # タイムアウトと一時的な通信断が約3割を占めており、
+            # これらは再試行で救えることが多い
+            for attempt in (1, 2):
+                page = await context.new_page()
+                try:
+                    r = await fn(page, region)
+                finally:
+                    await page.close()
+                if r["count"] is not None or attempt == 2:
+                    break
+                print("    ↻ 件数を取得できず、再試行します")
+                await asyncio.sleep(5)
+
+            # 件数が取れずエラーも残っていない場合はパース失敗。
+            # 空のままだと後から原因を追えないので明示的に記録する
+            if r["count"] is None and not r["error"]:
+                r["error"] = "ページは取得できたが件数を抽出できませんでした（サイト構造変更の可能性）"
+
+            results.append(r)
+            icon = "✅" if r["count"] or r["avg_wage"] else "⚠️"
+            print(f"    {icon} 件数:{r['count']}  時給:{r['avg_wage']}")
+            if r["error"]:
+                print(f"       エラー詳細: {r['error'][:100]}")
             await asyncio.sleep(2)
 
         await browser.close()
 
     save_results(results, region)
     print_summary(results, region)
-
-    # Excel レポートを自動更新
-    try:
-        from build_excel import build_report
-        print("\n📊 Excelレポートを更新中...")
-        build_report(region)
-    except Exception as e:
-        print(f"⚠️  Excel更新スキップ: {e}")
 
     # HTML レポートを自動更新
     try:
